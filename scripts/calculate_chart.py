@@ -179,6 +179,8 @@ def main():
     parser.add_argument('--leap', action='store_true', help='农历闰月（仅 --lunar 有效）')
     parser.add_argument('--year', type=int, default=datetime.date.today().year,
                         help='目标流年年份（默认当前年份），用于时空压力审计')
+    parser.add_argument('--minute', type=int, default=None,
+                        help='出生分钟（可选，用于文墨格式钟表时间/真太阳时显示，见 wenmo.py）')
     parser.add_argument('--output', help='输出文件路径（默认 stdout）')
 
     args = parser.parse_args()
@@ -196,6 +198,21 @@ def main():
     else:
         chart_obj = _astro.by_solar(date_str, args.hour, args.gender, 'zh-CN')
     chart = enrich_v2(chart, chart_obj, args.year)
+
+    # V4 文墨格式文本层: 命盘树 + 宫干飞化速查（AI prompt 主数据段，见 pp 后端需求 B4）
+    try:
+        import re as _re
+        from wenmo import build_wenmo_text, build_fly_text
+        _sd = str(getattr(chart_obj, 'solar_date', '') or date_str)
+        _m = _re.match(r'(\d{4})-(\d{1,2})-(\d{1,2})', _sd)
+        _by, _bm, _bd = (int(_m.group(i)) for i in (1, 2, 3))
+        tta = chart.setdefault('time_travel_analysis', {})
+        tta['wenmo_chart_text'] = build_wenmo_text(
+            chart_obj, _by, _bm, _bd, args.hour, minute=args.minute,
+            gender=args.gender)
+        tta['wenmo_fly_text'] = build_fly_text(chart_obj)
+    except Exception as _e:  # 文本层失败不阻断排盘，错误记录在 wenmo_error
+        chart.setdefault('time_travel_analysis', {})['wenmo_error'] = f'{type(_e).__name__}: {_e}'
 
     output = json.dumps(chart, ensure_ascii=False, indent=2)
     if args.output:
