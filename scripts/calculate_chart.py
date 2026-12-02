@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gezhi_rules import reduce_empty_palaces, evaluate_gezhi, track_time_mutagens
+from enrich import enrich_v2
 
 BRANCH_CN = {
     'ziEarthly': '子', 'chouEarthly': '丑', 'yinEarthly': '寅',
@@ -187,6 +188,14 @@ def main():
 
     chart = build_chart(date_str, args.hour, args.gender, is_lunar, args.leap)
     chart = enrich_chart(chart, args.year)
+
+    # V3 数据增强层: 全部为增量字段，嵌入 palaces/gezhi_analysis/time_travel_analysis
+    from iztro_py import astro as _astro
+    if is_lunar:
+        chart_obj = _astro.by_lunar(date_str, args.hour, args.gender, args.leap, True, 'zh-CN')
+    else:
+        chart_obj = _astro.by_solar(date_str, args.hour, args.gender, 'zh-CN')
+    chart = enrich_v2(chart, chart_obj, args.year)
 
     output = json.dumps(chart, ensure_ascii=False, indent=2)
     if args.output:
